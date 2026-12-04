@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>로또 6/45 당첨번호 수집·분석기</title>
+  <meta name="description" content="동행복권 공개 당첨결과로 로또 6/45 역대 당첨번호를 회차 구간별로 수집하고 빈도와 패턴을 그래프로 분석합니다.">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="/static/style.css?v=1">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23FBC400'/%3E%3Ctext x='16' y='21' font-size='14' text-anchor='middle' font-family='sans-serif' font-weight='700' fill='%2318213A'%3E45%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+  <a class="skip" href="#main">본문으로 건너뛰기</a>
+
+  <header class="masthead">
+    <div class="masthead-inner">
+      <p class="brand">로또 6/45 당첨번호 분석기</p>
+      <p class="brand-note">동행복권 공개 당첨결과를 회차 구간별로 모아 분석합니다</p>
+    </div>
+  </header>
+
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero-inner">
+      <div class="hero-text">
+        <h1 id="hero-title"><span id="heroRound">최신 회차</span> 당첨번호</h1>
+        <p class="hero-meta" id="heroMeta">최신 회차를 불러오는 중입니다.</p>
+      </div>
+      <div class="hero-balls" id="heroBalls" aria-live="polite">
+        <span class="ball ball-xl ball-empty" aria-hidden="true"></span>
+        <span class="ball ball-xl ball-empty" aria-hidden="true"></span>
+        <span class="ball ball-xl ball-empty" aria-hidden="true"></span>
+        <span class="ball ball-xl ball-empty" aria-hidden="true"></span>
+        <span class="ball ball-xl ball-empty" aria-hidden="true"></span>
+        <span class="ball ball-xl ball-empty" aria-hidden="true"></span>
+      </div>
+    </div>
+  </section>
+
+  <div class="layout">
+    <aside class="slip" aria-labelledby="slip-title">
+      <form id="rangeForm" class="slip-form" novalidate>
+        <h2 id="slip-title" class="slip-title">분석할 회차</h2>
+        <p class="slip-latest" id="latestInfo">최신 회차 확인 중</p>
+
+        <div class="field-row">
+          <label class="field">
+            <span class="field-label">시작 회차</span>
+            <input id="startInput" name="start" type="number" inputmode="numeric" min="1" step="1" required autocomplete="off">
+          </label>
+          <span class="field-sep" aria-hidden="true">~</span>
+          <label class="field">
+            <span class="field-label">종료 회차</span>
+            <input id="endInput" name="end" type="number" inputmode="numeric" min="1" step="1" required autocomplete="off">
+          </label>
+        </div>
+
+        <div class="quick" role="group" aria-label="빠른 선택">
+          <button type="button" class="mark" data-quick="10">최근 10회</button>
+          <button type="button" class="mark" data-quick="50">최근 50회</button>
+          <button type="button" class="mark" data-quick="100">최근 100회</button>
+          <button type="button" class="mark" data-quick="all">전체</button>
+        </div>
+
+        <p class="form-msg" id="formMsg" role="alert" hidden></p>
+
+        <button type="submit" class="btn btn-primary btn-block" id="runBtn">수집 시작</button>
+
+        <div class="progress" id="progressBox" hidden>
+          <div class="progress-track" role="progressbar" aria-label="수집 진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressBar">
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+          <p class="progress-text" id="progressText">0 / 0 회차</p>
+        </div>
+
+        <div class="downloads">
+          <p class="downloads-title">내려받기</p>
+          <div class="downloads-row">
+            <button type="button" class="btn btn-line" id="csvBtn" disabled>CSV</button>
+            <button type="button" class="btn btn-line" id="xlsxBtn" disabled>엑셀 (.xlsx)</button>
+          </div>
+          <p class="downloads-note" id="downloadNote">수집이 끝나면 받을 수 있습니다.</p>
+        </div>
+      </form>
+    </aside>
+
+    <main id="main" class="content" tabindex="-1">
+      <div class="notice notice-error" id="errorBox" role="alert" hidden>
+        <p id="errorText"></p>
+        <button type="button" class="btn btn-small" id="retryBtn">다시 시도</button>
+      </div>
+      <div class="notice notice-warn" id="missingBox" role="status" hidden>
+        <p id="missingText"></p>
+        <button type="button" class="btn btn-small" id="missingRetryBtn">빠진 회차 다시 받기</button>
+      </div>
+
+      <div id="emptyState" class="empty">
+        <p class="empty-title">회차 구간을 정하고 수집을 시작하세요.</p>
+        <p>왼쪽에서 시작·종료 회차를 입력하거나 빠른 선택을 누르면 당첨번호를 모아 그래프로 보여 줍니다.</p>
+      </div>
+
+      <div id="results" hidden>
+        <section class="block" aria-labelledby="sum-title">
+          <h2 id="sum-title" class="block-title">요약</h2>
+          <p class="block-sub" id="periodText"></p>
+          <dl class="stats" id="statCards"></dl>
+        </section>
+
+        <section class="block" aria-labelledby="freq-title">
+          <div class="block-head">
+            <h2 id="freq-title" class="block-title">번호별 출현 빈도</h2>
+            <label class="switch">
+              <input type="checkbox" id="bonusToggle">
+              <span>보너스 번호 포함</span>
+            </label>
+          </div>
+          <p class="caption">막대 하나가 번호 하나입니다. 색은 실제 공 색(1~10 노랑, 11~20 파랑, 21~30 빨강, 31~40 회색, 41~45 초록)을 따릅니다. 가로선은 모든 번호가 똑같이 나왔을 때의 기대 횟수입니다.</p>
+          <div class="chart chart-tall"><canvas id="chFreq" aria-label="번호별 출현 빈도 막대그래프" role="img"></canvas></div>
+          <div class="legend-balls" aria-hidden="true">
+            <span><i class="sw b1"></i>1~10</span><span><i class="sw b2"></i>11~20</span><span><i class="sw b3"></i>21~30</span><span><i class="sw b4"></i>31~40</span><span><i class="sw b5"></i>41~45</span><span><i class="sw sw-line"></i>기대 횟수</span>
+          </div>
+        </section>
+
+        <div class="pair">
+          <section class="block" aria-labelledby="top-title">
+            <h2 id="top-title" class="block-title">많이 나온 번호 TOP 10</h2>
+            <p class="caption">구간 안에서 본번호로 가장 자주 뽑힌 번호입니다. 막대가 길수록 많이 나왔습니다.</p>
+            <div class="chart chart-mid"><canvas id="chTop" role="img" aria-label="많이 나온 번호 상위 10개"></canvas></div>
+          </section>
+          <section class="block" aria-labelledby="bottom-title">
+            <h2 id="bottom-title" class="block-title">적게 나온 번호 BOTTOM 10</h2>
+            <p class="caption">가장 드물게 뽑힌 번호입니다. 0회는 구간 안에서 한 번도 나오지 않았다는 뜻입니다.</p>
+            <div class="chart chart-mid"><canvas id="chBottom" role="img" aria-label="적게 나온 번호 하위 10개"></canvas></div>
+          </section>
+        </div>
+
+        <div class="pair">
+          <section class="block" aria-labelledby="zone-title">
+            <h2 id="zone-title" class="block-title">번호 구간별 분포</h2>
+            <p class="caption">뽑힌 본번호 전체를 공 색 구간으로 나눈 비율입니다. 41~45 구간은 번호가 5개뿐이라 원래 작게 나옵니다.</p>
+            <div class="chart chart-mid"><canvas id="chZone" role="img" aria-label="번호 구간별 분포 도넛 그래프"></canvas></div>
+          </section>
+          <section class="block" aria-labelledby="streak-title">
+            <h2 id="streak-title" class="block-title">연속번호와 끝수</h2>
+            <p class="caption">연속번호는 12·13처럼 이어진 두 번호가 함께 나온 경우입니다. 아래 막대는 본번호의 일의 자리(끝수)별 개수입니다.</p>
+            <div class="meter" id="consecMeter"></div>
+            <div class="chart chart-short"><canvas id="chDigit" role="img" aria-label="끝수 분포 막대그래프"></canvas></div>
+          </section>
+        </div>
+
+        <div class="pair">
+          <section class="block" aria-labelledby="oe-title">
+            <h2 id="oe-title" class="block-title">홀짝 비율 분포</h2>
+            <p class="caption">한 회차 6개 번호 중 홀수:짝수 개수별로 회차 수를 셌습니다. 보통 3:3과 4:2, 2:4가 많습니다.</p>
+            <div class="chart chart-mid"><canvas id="chOddEven" role="img" aria-label="홀짝 비율 분포"></canvas></div>
+          </section>
+          <section class="block" aria-labelledby="lh-title">
+            <h2 id="lh-title" class="block-title">고저 비율 분포</h2>
+            <p class="caption">낮은 번호(1~22)와 높은 번호(23~45)가 한 회차에 몇 개씩 나왔는지 셌습니다.</p>
+            <div class="chart chart-mid"><canvas id="chLowHigh" role="img" aria-label="고저 비율 분포"></canvas></div>
+          </section>
+        </div>
+
+        <section class="block" aria-labelledby="sumtrend-title">
+          <h2 id="sumtrend-title" class="block-title">당첨번호 합계</h2>
+          <p class="caption">회차마다 본번호 6개를 더한 값입니다. 위는 회차 순서대로 본 추이, 아래는 합계가 어느 구간에 몰려 있는지 보여 주는 히스토그램입니다. 이론상 평균은 138입니다.</p>
+          <div class="chart chart-mid"><canvas id="chSumLine" role="img" aria-label="회차별 당첨번호 합계 추이"></canvas></div>
+          <div class="chart chart-short"><canvas id="chSumHist" role="img" aria-label="당첨번호 합계 구간 히스토그램"></canvas></div>
+        </section>
+
+        <section class="block" aria-labelledby="gap-title">
+          <h2 id="gap-title" class="block-title">번호별 미출현 회차</h2>
+          <p class="caption">종료 회차 기준으로 각 번호가 마지막으로 나온 뒤 몇 회가 지났는지입니다. 막대가 길수록 오래 쉬고 있는 번호입니다. 구간 안에서 한 번도 안 나온 번호는 구간 길이로 표시합니다.</p>
+          <div class="chart chart-tall"><canvas id="chGap" role="img" aria-label="번호별 미출현 회차 막대그래프"></canvas></div>
+        </section>
+
+        <div class="pair">
+          <section class="block" aria-labelledby="pair-title">
+            <h2 id="pair-title" class="block-title">함께 자주 나온 번호 쌍 TOP 10</h2>
+            <p class="caption">같은 회차 본번호에 두 번호가 함께 들어간 횟수입니다.</p>
+            <div class="table-wrap">
+              <table class="tbl tbl-pairs">
+                <thead><tr><th scope="col">순위</th><th scope="col">번호 쌍</th><th scope="col" class="num">함께 나온 횟수</th></tr></thead>
+                <tbody id="pairBody"></tbody>
+              </table>
+            </div>
+          </section>
+          <section class="block" aria-labelledby="prize-title">
+            <h2 id="prize-title" class="block-title">1등 당첨금과 당첨자 수</h2>
+            <p class="caption">위는 1등 1인당 당첨금(억 원), 아래는 1등 당첨자 수입니다. 두 값의 단위가 달라 그래프를 나눠 같은 회차 축에 맞췄습니다. 당첨자가 많은 회차일수록 1인당 금액이 작아집니다.</p>
+            <div class="chart chart-short"><canvas id="chPrize" role="img" aria-label="1등 1인당 당첨금 추이"></canvas></div>
+            <div class="chart chart-short"><canvas id="chWinners" role="img" aria-label="1등 당첨자 수 추이"></canvas></div>
+          </section>
+        </div>
+
+        <section class="block" aria-labelledby="heat-title">
+          <h2 id="heat-title" class="block-title">최근 회차 출현표</h2>
+          <p class="caption" id="heatCaption">행은 회차(위가 최신), 열은 번호 1~45입니다. 칠해진 칸은 본번호, 테두리만 있는 칸은 보너스 번호입니다.</p>
+          <div class="heat-wrap" id="heatWrap" tabindex="0" role="region" aria-label="최근 회차 출현표, 가로로 스크롤할 수 있습니다"></div>
+        </section>
+
+        <section class="block block-reco" aria-labelledby="reco-title">
+          <h2 id="reco-title" class="block-title">추천 번호 만들기</h2>
+          <p class="caption">분석한 구간의 통계를 이용해 번호 조합을 뽑습니다. 난수는 브라우저의 암호학적 난수(crypto.getRandomValues)를 씁니다.</p>
+          <div class="reco-controls">
+            <label class="field">
+              <span class="field-label">방식</span>
+              <select id="strategySelect">
+                <option value="hot">빈도 가중 (많이 나온 번호에 가중치)</option>
+                <option value="cold">저빈도 가중 (적게, 오래 안 나온 번호에 가중치)</option>
+                <option value="balanced">균형형 (홀짝·고저·합계 조건)</option>
+                <option value="random">완전 무작위</option>
+              </select>
+            </label>
+            <label class="field field-narrow">
+              <span class="field-label">세트 수</span>
+              <select id="setCount">
+                <option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option>
+                <option>6</option><option>7</option><option>8</option><option>9</option><option>10</option>
+              </select>
+            </label>
+            <button type="button" class="btn btn-primary" id="recoBtn">번호 만들기</button>
+            <button type="button" class="btn btn-line" id="copyBtn" disabled>전체 복사</button>
+          </div>
+          <p class="strategy-help" id="strategyHelp"></p>
+          <ol class="reco-list" id="recoList"></ol>
+          <p class="copy-msg" id="copyMsg" role="status"></p>
+          <p class="disclaimer"><strong>꼭 알아 두세요.</strong> 로또 추첨은 매 회차 독립적인 무작위 추첨이라 과거에 많이 또는 적게 나온 번호가 다음 회차에 더 잘 나오지 않습니다. 추천 번호는 재미로만 보세요. 어떤 조합이든 1등 확률은 똑같이 8,145,060분의 1입니다.</p>
+        </section>
+
+        <section class="block" aria-labelledby="table-title">
+          <div class="block-head">
+            <h2 id="table-title" class="block-title">당첨번호 표</h2>
+            <label class="search">
+              <span class="visually-hidden">회차로 찾기</span>
+              <input type="search" id="tableSearch" inputmode="numeric" placeholder="회차로 찾기 (예: 1104)" autocomplete="off">
+            </label>
+          </div>
+          <div class="table-wrap">
+            <table class="tbl tbl-draws">
+              <thead>
+                <tr>
+                  <th scope="col">회차</th>
+                  <th scope="col">추첨일</th>
+                  <th scope="col">당첨번호</th>
+                  <th scope="col">보너스</th>
+                  <th scope="col" class="num">1등 당첨자</th>
+                  <th scope="col" class="num">1등 1인당 당첨금</th>
+                </tr>
+              </thead>
+              <tbody id="drawBody"></tbody>
+            </table>
+          </div>
+          <nav class="pager" id="pager" aria-label="당첨번호 표 페이지"></nav>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <footer class="footer">
+    <p>데이터 출처: 동행복권(<a href="https://www.dhlottery.co.kr" rel="noopener" target="_blank">dhlottery.co.kr</a>) 공개 당첨결과.</p>
+    <p>이 페이지는 동행복권과 관계없는 비공식 분석 도구입니다. 정확한 당첨 확인은 동행복권 공식 홈페이지에서 하세요.</p>
+  </footer>
+
+  <script src="/static/vendor/chart.umd.min.js"></script>
+  <script src="/static/vendor/xlsx.full.min.js" defer></script>
+  <script src="/static/app.js?v=1"></script>
+</body>
+</html>
